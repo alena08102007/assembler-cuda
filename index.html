@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CUDA Roadmap • Matrix Sync</title>
+    <style>
+        :root {
+            --bg-black: #000000;
+            --card-bg: #141416;
+            --card-elevated: #1c1c1e;
+            --border-subtle: #262629;
+            --text-primary: #ffffff;
+            --text-secondary: #8e8e93;
+            --accent-blue: #2b7fff;
+            --accent-green: #30d158;
+            --accent-yellow: #ffd60a;
+            --accent-red: #ff453a;
+            --accent-purple: #bf5af2;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-black);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding-bottom: 85px;
+        }
+
+        .app-shell {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        @media (min-width: 850px) {
+            body { padding-bottom: 20px; padding-left: 220px; }
+            .app-shell { padding: 28px 36px; }
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(20, 20, 22, 0.92);
+            backdrop-filter: blur(15px);
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 18px 0;
+            z-index: 1000;
+        }
+
+        @media (min-width: 850px) {
+            .bottom-nav {
+                top: 0; right: auto; width: 220px;
+                flex-direction: column;
+                justify-content: flex-start;
+                padding: 24px 12px;
+                border-top: none;
+                border-right: 1px solid var(--border-subtle);
+                gap: 8px;
+            }
+        }
+
+        .nav-btn {
+            background: none; border: none;
+            color: var(--text-secondary);
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            font-size: 11px; font-weight: 500;
+            cursor: pointer; padding: 6px 12px; border-radius: 10px;
+            transition: 0.2s;
+        }
+
+        @media (min-width: 850px) {
+            .nav-btn { flex-direction: row; font-size: 15px; gap: 12px; padding: 12px 16px; }
+        }
+
+        .nav-btn.active { color: var(--accent-blue); }
+        @media (min-width: 850px) { .nav-btn.active { background: var(--card-elevated); } }
+
+        .top-meta {
+            color: var(--accent-blue);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .top-meta::before {
+            content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-blue);
+        }
+
+        .page-title-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin: 4px 0 2px 0;
+        }
+        .page-title { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
+        .page-subtitle { color: var(--text-secondary); font-size: 14px; margin-bottom: 18px; }
+        .icon-circle {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: var(--card-elevated); border: 1px solid var(--border-subtle);
+            color: #fff; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 16px;
+        }
+
+        .week-switcher {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px;
+        }
+        .week-info { text-align: center; }
+        .week-dates { font-size: 17px; font-weight: 700; }
+        .week-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+        .days-strip {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+            margin-bottom: 18px; text-align: center;
+        }
+        .strip-item { padding: 8px 4px; border-radius: 12px; cursor: pointer; transition: 0.2s; }
+        .strip-item.active { background: var(--card-elevated); }
+        .strip-day-name { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+        .strip-day-num { font-size: 15px; font-weight: 700; }
+        .strip-dot { width: 5px; height: 5px; border-radius: 50%; margin: 4px auto 0; background: transparent; }
+        .strip-dot.blue { background: var(--accent-blue); }
+        .strip-dot.red { background: var(--accent-red); }
+        .strip-dot.green { background: var(--accent-green); }
+
+        .hero-card {
+            background: linear-gradient(145deg, #16325c 0%, #0d1b33 100%);
+            border: 1px solid #234b8a; border-radius: 18px; padding: 18px; margin-bottom: 20px;
+        }
+        .hero-status {
+            color: var(--accent-green); font-size: 11px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .hero-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-green); }
+        .hero-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin-bottom: 6px; }
+        .hero-meta { font-size: 13px; color: #9bb8e8; margin-bottom: 14px; }
+        .progress-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent-blue); width: 35%; border-radius: 4px; }
+
+        .section-label {
+            color: var(--accent-blue); font-size: 12px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.5px; margin: 18px 0 10px 0;
+            display: flex; justify-content: space-between;
+        }
+
+        .lesson-card {
+            background: var(--card-bg); border: 1px solid var(--border-subtle);
+            border-radius: 16px; padding: 14px 16px; margin-bottom: 10px;
+            display: flex; gap: 14px; align-items: stretch;
+        }
+        .lesson-time { min-width: 56px; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; justify-content: center; }
+        .lesson-time span { color: var(--text-secondary); font-weight: 400; font-size: 12px; }
+
+        .v-line { width: 3px; border-radius: 3px; background: var(--accent-green); }
+        .v-line.blue { background: var(--accent-blue); }
+        .v-line.yellow { background: var(--accent-yellow); }
+        .v-line.red { background: var(--accent-red); }
+        .v-line.purple { background: var(--accent-purple); }
+
+        .lesson-body { flex: 1; }
+        .lesson-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+        .lesson-tag { font-size: 12px; color: var(--accent-blue); font-weight: 600; margin-left: 6px; }
+        .lesson-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
+
+        .day-accordion {
+            background: var(--card-bg); border: 1px solid var(--border-subtle);
+            border-radius: 16px; margin-bottom: 10px; overflow: hidden;
+        }
+        .day-acc-header { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+        .day-acc-left { display: flex; align-items: center; gap: 12px; }
+        .day-badge {
+            width: 36px; height: 36px; border-radius: 10px; background: var(--card-elevated);
+            display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px;
+        }
+        .day-badge.today { background: var(--accent-blue); color: #fff; }
+        .today-pill {
+            background: rgba(43, 127, 255, 0.2); color: var(--accent-blue);
+            font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 6px;
+        }
+        .day-acc-content { padding: 0 16px 14px 16px; border-top: 1px solid var(--border-subtle); display: none; }
+        .day-accordion.open .day-acc-content { display: block; padding-top: 12px; }
+
+        .tab-view { display: none; }
+        .tab-view.active { display: block; }
+
+        input, select, textarea {
+            width: 100%; background: var(--card-elevated); border: 1px solid var(--border-subtle);
+            color: #fff; padding: 12px; border-radius: 12px; font-size: 14px; font-family: inherit; margin-bottom: 10px;
+        }
+        .btn-primary {
+            background: var(--accent-blue); color: #fff; border: none; padding: 12px 18px;
+            border-radius: 12px; font-weight: 700; font-size: 14px; cursor: pointer; width: 100%;
+        }
+        .btn-secondary {
+            background: var(--card-elevated); color: #fff; border: 1px solid var(--border-subtle);
+            padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer;
+        }
+
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+        .cal-cell {
+            aspect-ratio: 1; background: var(--card-bg); border: 1px solid var(--border-subtle);
+            border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+        }
+        .cal-cell:hover { border-color: var(--accent-blue); }
+        .dots-wrap { display: flex; gap: 3px; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #3a3a3c; }
+        .status-dot.green { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
+        .status-dot.yellow { background: var(--accent-yellow); }
+        .status-dot.red { background: var(--accent-red); }
+
+        .file-chip {
+            display: inline-flex; align-items: center; gap: 6px; background: var(--card-elevated);
+            border: 1px solid var(--border-subtle); padding: 6px 12px; border-radius: 8px;
+            color: var(--accent-blue); text-decoration: none; font-size: 13px; margin: 4px 4px 0 0;
+        }
+                .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(8px);
+            display: none; align-items: center; justify-content: center;
+            z-index: 2000; padding: 16px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%; max-width: 460px;
+        }
+        .modal-title { font-size: 19px; font-weight: 700; margin-bottom: 14px; }
+        .modal-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; display: block; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        
+        <!-- ЭКРАН 1: ДЕНЬ (РАСПИСАНИЕ) -->
+        <div id="tab-day" class="tab-view active">
+            <div class="top-meta" id="meta-info">CUDA • ГОД 1 • МЕСЯЦ 1</div>
+                        <div class="page-title-row">
+                <h1 class="page-title">Расписание</h1>
+                <div style="display: flex; gap: 8px;">
+                    <button class="icon-circle" onclick="editCurrentWeek()" title="Редактировать задания недели">✏️</button>
+                    <button class="icon-circle" onclick="shiftCurrentWeek(-1)" title="Сдвинуть план на 1 день назад">◀</button>
+                    <button class="icon-circle" onclick="shiftCurrentWeek(1)" title="Сдвинуть план на 1 день вперёд">▶</button>
+                </div>
+            </div>
+
+            <div class="page-subtitle" id="today-date-label">Понедельник, 7 декабря • 2026/2027</div>
+
+                        <div class="week-switcher">
+                <button class="icon-circle" onclick="changeWeek(-1)">‹</button>
+                <div class="week-info">
+                    <div class="week-dates" id="week-range-label">7 – 13 декабря</div>
+                    <button id="todayJumpBtn" onclick="goToToday()" style="
+                        margin-top: 6px;
+                        background: rgba(43, 127, 255, 0.16);
+                        color: var(--accent-blue);
+                        border: 1px solid rgba(43, 127, 255, 0.35);
+                        border-radius: 20px;
+                        padding: 4px 14px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        cursor: pointer;
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 5px;
+                    ">↺ Вернуться к текущей неделе</button>
+                </div>
+                <button class="icon-circle" onclick="changeWeek(1)">›</button>
+            </div>
+
+
+            <div class="days-strip" id="days-strip"></div>
+
+            <div class="hero-card" id="hero-card"></div>
+
+            <div class="section-label">
+                <span>ЗАДАЧИ НА СЕГОДНЯ</span>
+                <span id="day-tasks-count" style="color: var(--text-secondary);">4 блока</span>
+            </div>
+            <div id="day-tasks-list"></div>
+        </div>
+
+        <!-- ЭКРАН 2: НЕДЕЛЯ (ОБЗОР ПО ДНЯМ) -->
+        <div id="tab-week" class="tab-view">
+            <div class="top-meta">ОБЗОР НЕДЕЛИ • MATRIX & CUDA</div>
+            <div class="page-title-row">
+                <h1 class="page-title">Неделя</h1>
+                <button class="btn-secondary" onclick="shiftCurrentWeek(7)">⏩ Сдвинуть на +7 дней</button>
+            </div>
+            <div class="page-subtitle" id="week-tab-subtitle">План по дням • Нажмите на день, чтобы раскрыть</div>
+
+            <div class="section-label"><span>ДНИ НЕДЕЛИ</span></div>
+            <div id="week-accordion-list"></div>
+        </div>
+
+        <!-- ЭКРАН 3: СОЗВОНЫ (ТОЧКИ) -->
+        <div id="tab-calls" class="tab-view">
+            <div class="top-meta">СИНХРОНИЗАЦИЯ КОМАНДЫ</div>
+            <div class="page-title-row">
+                <h1 class="page-title">Созвоны</h1>
+            </div>
+            <div class="page-subtitle">Отмечайте свободные дни для разбора кода</div>
+
+            <div class="lesson-card" style="flex-direction: column;">
+                <label style="font-size: 13px; color: var(--text-secondary); margin-bottom: 6px;">Кто ставит статус:</label>
+                <select id="userSelect">
+                    <option value="0">👤 Участник 1 (Вы)</option>
+                    <option value="1">👤 Участник 2</option>
+                    <option value="2">👤 Участник 3</option>
+                </select>
+                <div style="display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">
+                    <span>🟢 Свободен</span>
+                    <span>🟡 Возможно</span>
+                    <span>🔴 Занят</span>
+                </div>
+                <div class="cal-grid" id="calendarGrid"></div>
+                <button class="btn-primary" style="margin-top: 14px;" onclick="findGreenDays()">Найти общие зелёные дни</button>
+                <div id="greenDaysResult" style="margin-top: 12px; font-size: 14px; color: var(--accent-green); font-weight: 600;"></div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 4: ИИ-ГЕНЕРАТОР И ФАЙЛЫ -->
+       <div id="tab-files" class="tab-view">
+            <div class="top-meta">БИБЛИОТЕКА МАТЕРИАЛОВ</div>
+            <div class="page-title-row">
+                <h1 class="page-title">Файлы</h1>
+            </div>
+            <div class="page-subtitle">Прикрепление учебников, видео и ссылок к выбранной неделе</div>
+
+            <div class="section-label"><span>ДОБАВИТЬ К ТЕКУЩЕЙ НЕДЕЛЕ</span></div>
+            <div class="lesson-card" style="flex-direction: column;">
+                <input type="text" id="attachName" placeholder="Название (напр. Учебник CUDA C, Видеоурок №1)">
+                <input type="text" id="attachUrl" placeholder="Ссылка (https://..., tg://..., obsidian://...)">
+                <input type="file" id="attachFile" multiple>
+                <button class="btn-primary" onclick="addAttachmentToWeek()">📎 Прикрепить материал</button>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 5: ИИ-ГЕНЕРАТОР ПЛАНА -->
+        <div id="tab-ai" class="tab-view">
+            <div class="top-meta">УМНОЕ ПЛАНИРОВАНИЕ • CUDA</div>
+            <div class="page-title-row">
+                <h1 class="page-title">ИИ-план</h1>
+            </div>
+            <div class="page-subtitle">Автоматическое распределение программы на 3–4 года</div>
+
+            <div class="section-label"><span>ШАГ 1 • ПОЛУЧИТЬ ПРОГРАММУ</span></div>
+            <div class="lesson-card" style="flex-direction: column;">
+                <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 14px;">
+                    Скопируйте скрытый шаблон запроса, отправьте его в ChatGPT, DeepSeek или Gemini (приложив список ваших книг и видео), а затем вставьте ответ ниже.
+                </p>
+                <button class="btn-secondary" onclick="copyAiPrompt()">📋 Скопировать запрос для нейросети</button>
+            </div>
+
+            <div class="section-label"><span>ШАГ 2 • ЗАГРУЗИТЬ В РАСПИСАНИЕ</span></div>
+            <div class="lesson-card" style="flex-direction: column;">
+                <textarea id="aiJsonInput" rows="5" placeholder="Вставьте сюда ответ от нейросети..."></textarea>
+                <button class="btn-primary" onclick="importAiPlan()">📥 Загрузить план в расписание</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- НИЖНЯЯ ПАНЕЛЬ НА ТЕЛЕФОНЕ / БОКОВАЯ НА ПК -->
+    <nav class="bottom-nav">
+        <button class="nav-btn active" onclick="switchTab('day', this)">
+            <span style="font-size: 18px;">📅</span>
+            <span>День</span>
+        </button>
+        <button class="nav-btn" onclick="switchTab('week', this)">
+            <span style="font-size: 18px;">🗓</span>
+            <span>Неделя</span>
+        </button>
+        <button class="nav-btn" onclick="switchTab('calls', this)">
+            <span style="font-size: 18px;">🟢</span>
+            <span>Созвоны</span>
+        </button>
+        <button class="nav-btn" onclick="switchTab('ai', this)">
+            <span style="font-size: 18px;">⚙️</span>
+            <span>ИИ и Файлы</span>
+        </button>
+    </nav>
+        <!-- КРАСИВОЕ МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ НЕДЕЛИ -->
+    <div id="editModal" class="modal-overlay" onclick="if(event.target===this) closeEditModal()">
+        <div class="modal-box">
+            <div class="modal-title" id="modalWeekLabel">Редактировать неделю</div>
+            
+            <label class="modal-label">Название темы недели</label>
+            <input type="text" id="editTitleInput" placeholder="Например: Указатели и память в C++">
+            
+            <label class="modal-label">Что читаем (Теория)</label>
+            <input type="text" id="editTheoryInput" placeholder="Учебник, главы, статьи...">
+            
+            <label class="modal-label">Что пишем (Практика)</label>
+            <input type="text" id="editPracticeInput" placeholder="Задания на написание кода...">
+            
+            <label class="modal-label">Что создаём (Мини-проект)</label>
+            <input type="text" id="editProjectInput" placeholder="Цель пет-проекта на неделю...">
+            
+            <label class="modal-label">Какие видео смотрим</label>
+            <input type="text" id="editVideoInput" placeholder="Лекции, разборы, ссылки...">
+            
+            <div style="display: flex; gap: 10px; margin-top: 8px;">
+                <button class="btn-secondary" style="flex: 1;" onclick="closeEditModal()">Отмена</button>
+                <button class="btn-primary" style="flex: 1;" onclick="saveEditModal()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+  <!-- ОКНО ПРИКРЕПЛЕНИЯ НЕОГРАНИЧЕННОГО ЧИСЛА ФАЙЛОВ И ССЫЛОК -->
+    <div id="attachModal" class="modal-overlay" onclick="if(event.target===this) closeAttachModal()">
+        <div class="modal-box">
+            <div class="modal-title" id="attachModalTitle">Прикрепить к неделе</div>
+            
+            <label class="modal-label">Название (необязательно — подставится само)</label>
+            <input type="text" id="modalAttachName" placeholder="Например: Учебник CUDA или Урок 1">
+            
+            <label class="modal-label">Вставить ссылку (YouTube, Google Диск, Telegram...)</label>
+            <input type="text" id="modalAttachUrl" placeholder="https://...">
+            
+            <label class="modal-label">Или выбрать файлы / фото / видео с устройства (можно сразу несколько)</label>
+            <input type="file" id="modalAttachFile" multiple>
+            
+            <div style="display: flex; gap: 10px; margin-top: 8px;">
+                <button class="btn-secondary" style="flex: 1;" onclick="closeAttachModal()">Закрыть</button>
+                <button class="btn-primary" style="flex: 1;" onclick="saveModalAttachment()">📎 Добавить</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+
+           // Вставь сюда ссылку на твою бесплатную базу Firebase (без слэша в конце)
+        const FIREBASE_URL = "https://firebasedatabase.app";
+
+        async function pushToCloud() {
+            if (!FIREBASE_URL.includes("firebase")) return;
+            try {
+                await fetch(FIREBASE_URL + "/teamData.json", {
+                    method: "PUT",
+                    body: JSON.stringify({ appData: appData, calData: calData })
+                });
+            } catch (e) { console.log("Ошибка отправки в облако:", e); }
+        }
+
+        async function syncWithCloud() {
+            if (!FIREBASE_URL.includes("firebase")) {
+                alert("Сначала вставьте ссылку на базу Firebase в код!");
+                return;
+            }
+            try {
+                const res = await fetch(FIREBASE_URL + "/teamData.json");
+                const cloud = await res.json();
+                if (cloud) {
+                    if (cloud.appData) {
+                        appData = cloud.appData;
+                        localStorage.setItem('cuda_app_v3', JSON.stringify(appData));
+                    }
+                    if (cloud.calData) {
+                        calData = cloud.calData;
+                        localStorage.setItem('cuda_cal_v3', JSON.stringify(calData));
+                    }
+                    renderAll();
+                    renderCalendar();
+                    alert("✅ Данные синхронизированы с командой!");
+                } else {
+                    await pushToCloud();
+                    alert("✅ Первая выгрузка вашей базы в облако выполнена!");
+                }
+            } catch (e) {
+                alert("Не удалось подключиться к облаку. Проверьте ссылку Firebase.");
+            }
+        }
+
+        let appData = JSON.parse(localStorage.getItem('cuda_app_v3')) || {
+            startDate: "2026-12-07",
+            currentWeekIndex: 0,
+            selectedDayIndex: 0,
+            weeks: [
+                {
+                    weekTitle: "Указатели, память и матричный код на C++",
+                    theory: "Управление памятью (malloc/free), двумерные массивы как одномерные буферы",
+                    practice: "Реализовать умножение матриц на CPU с замером времени",
+                    project: "Консольный матричный калькулятор без сторонних библиотек",
+                    video: "Видеоурок: Как устроена память и кэш процессора",
+                    files: [{ name: "C++_Matrix_Guide.pdf", url: "#" }]
+                },
+                {
+                    weekTitle: "Введение в архитектуру GPU и ядра CUDA",
+                    theory: "Модель потоков: Grid, Block, Thread. Отличие CPU от GPU",
+                    practice: "Написать первое ядро __global__ для сложения матриц",
+                    project: "Ускорение матричного умножения на видеокарте",
+                    video: "Видеоурок: Основы CUDA C/C++ за 1 час",
+                    files: []
+                }
+            ]
+        };
+
+        function saveData() {
+            localStorage.setItem('cuda_app_v3', JSON.stringify(appData));
+            pushToCloud();
+        }
+
+        function switchTab(tabName, btn) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            btn.classList.add('active');
+            renderAll();
+        }
+
+        function getWeekDates(weekIdx) {
+            const base = new Date(appData.startDate);
+            base.setDate(base.getDate() + weekIdx * 7);
+            const days = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(base);
+                d.setDate(base.getDate() + i);
+                days.push(d);
+            }
+            return days;
+        }
+
+        function formatShortDate(dateObj) {
+            const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+            const fullMonths = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+            return {
+                day: dateObj.getDate(),
+                monthShort: months[dateObj.getMonth()],
+                monthFull: fullMonths[dateObj.getMonth()]
+            };
+        }
+
+                     function createEmptyWeek() {
+            return {
+                weekTitle: "",
+                theory: "",
+                practice: "",
+                project: "",
+                video: "",
+                files: []
+            };
+        }
+
+                function getRealCurrentWeekIndex() {
+            const start = new Date(appData.startDate + "T00:00:00");
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const diffDays = Math.floor((now - start) / (1000 * 60 * 60 * 24));
+            return Math.floor(diffDays / 7);
+        }
+
+        function goToToday() {
+            const targetWeek = getRealCurrentWeekIndex();
+            const now = new Date();
+            const jsDay = now.getDay();
+            const targetDay = (jsDay === 0) ? 6 : (jsDay - 1);
+
+            if (targetWeek < 0) {
+                const monday = new Date(now);
+                monday.setDate(now.getDate() - targetDay);
+                appData.startDate = monday.toISOString().split('T')[0];
+                appData.currentWeekIndex = 0;
+            } else {
+                while (appData.weeks.length <= targetWeek) {
+                    appData.weeks.push(createEmptyWeek());
+                }
+                appData.currentWeekIndex = targetWeek;
+            }
+
+            appData.selectedDayIndex = targetDay;
+            saveData();
+            renderAll();
+        }
+
+        function changeWeek(delta) {
+            const next = appData.currentWeekIndex + delta;
+            if (next < 0) {
+                const d = new Date(appData.startDate);
+                d.setDate(d.getDate() - 7);
+                appData.startDate = d.toISOString().split('T')[0];
+                appData.weeks.unshift(createEmptyWeek());
+                saveData();
+                renderAll();
+                return;
+            }
+            while (appData.weeks.length <= next) {
+                appData.weeks.push(createEmptyWeek());
+            }
+            appData.currentWeekIndex = next;
+            saveData();
+            renderAll();
+        }
+
+        // Перенос темы на следующую (+1) или прошлую (-1) неделю без изменения дат календаря
+        function shiftCurrentWeek(direction) {
+            const idx = appData.currentWeekIndex;
+            if (direction === 1) {
+                // Вставляем пустую неделю на текущее место, сдвигая текущую тему вперёд
+                appData.weeks.splice(idx, 0, createEmptyWeek());
+                appData.currentWeekIndex = idx + 1;
+            } else if (direction === -1) {
+                if (idx > 0) {
+                    // Меняем местами с предыдущей неделей и переходим на неё
+                    const temp = appData.weeks[idx];
+                    appData.weeks[idx] = appData.weeks[idx - 1];
+                    appData.weeks[idx - 1] = temp;
+                    appData.currentWeekIndex = idx - 1;
+                } else {
+                    alert("Это самая первая неделя в списке.");
+                    return;
+                }
+            }
+            saveData();
+            renderAll();
+        }
+
+        function editCurrentWeek() {
+            const w = appData.weeks[appData.currentWeekIndex];
+            document.getElementById('modalWeekLabel').innerText = 'Неделя ' + (appData.currentWeekIndex + 1) + ': Редактирование';
+            document.getElementById('editTitleInput').value = w.weekTitle || '';
+            document.getElementById('editTheoryInput').value = w.theory || '';
+            document.getElementById('editPracticeInput').value = w.practice || '';
+            document.getElementById('editProjectInput').value = w.project || '';
+            document.getElementById('editVideoInput').value = w.video || '';
+            document.getElementById('editModal').classList.add('open');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('open');
+        }
+
+        function saveEditModal() {
+            const w = appData.weeks[appData.currentWeekIndex];
+            w.weekTitle = document.getElementById('editTitleInput').value.trim();
+            w.theory = document.getElementById('editTheoryInput').value.trim();
+            w.practice = document.getElementById('editPracticeInput').value.trim();
+            w.project = document.getElementById('editProjectInput').value.trim();
+            w.video = document.getElementById('editVideoInput').value.trim();
+            saveData();
+            closeEditModal();
+            renderAll();
+        }
+
+
+        function selectDay(dayIdx) {
+            appData.selectedDayIndex = dayIdx;
+            saveData();
+            renderAll();
+        }
+
+        function renderAll() {
+            const week = appData.weeks[appData.currentWeekIndex] || appData.weeks[0];
+            const dates = getWeekDates(appData.currentWeekIndex);
+            const dStart = formatShortDate(dates[0]);
+            const dEnd = formatShortDate(dates[6]);
+            const selectedDate = dates[appData.selectedDayIndex];
+            const dSel = formatShortDate(selectedDate);
+            const dayNames = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+            const shortNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+                       const upperMonths = ['ЯНВАРЬ', 'ФЕВРАЛЬ', 'МАРТ', 'АПРЕЛЬ', 'МАЙ', 'ИЮНЬ', 'ИЮЛЬ', 'АВГУСТ', 'СЕНТЯБРЬ', 'ОКТЯБРЬ', 'НОЯБРЬ', 'ДЕКАБРЬ'];
+            document.getElementById('meta-info').innerText = 'CUDA • ' + upperMonths[selectedDate.getMonth()] + ' • ' + selectedDate.getFullYear();
+            document.getElementById('today-date-label').innerText = dayNames[appData.selectedDayIndex] + ', ' + dSel.day + ' ' + dSel.monthFull + ' • ' + selectedDate.getFullYear();
+            document.getElementById('week-range-label').innerText = dStart.day + ' ' + dStart.monthFull + ' – ' + dEnd.day + ' ' + dEnd.monthFull;
+
+                        const strip = document.getElementById('days-strip');
+            strip.innerHTML = dates.map((dt, idx) => `
+                <div class="strip-item ${idx === appData.selectedDayIndex ? 'active' : ''}" onclick="selectDay(${idx})">
+                    <div class="strip-day-name">${shortNames[idx]}</div>
+                    <div class="strip-day-num">${dt.getDate()}</div>
+                </div>
+            `).join('');
+
+              const filesHtml = (week.files || []).map((f, fIdx) => `
+                <span class="file-chip" style="cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+                    <span onclick="openAttachment(${fIdx})">📎 ${f.name}</span>
+                    <span onclick="removeAttachment(${fIdx})" style="color: var(--accent-red); font-weight: bold; padding-left: 4px;" title="Удалить">×</span>
+                </span>
+            `).join('');
+
+            document.getElementById('hero-card').innerHTML = `
+                <div class="hero-status">ФОКУС НЕДЕЛИ</div>
+                <div class="hero-title">${week.weekTitle || 'Тема недели не задана (нажмите ✏️)'}</div>
+                <div class="hero-meta">Матричный код • Практика и теория</div>
+                <div class="progress-bar"><div class="progress-fill"></div></div>
+                <div style="margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                    ${filesHtml}
+                     <button onclick="openAttachModal()" style="
+                        background: rgba(255, 255, 255, 0.12);
+                        border: 1px dashed rgba(255, 255, 255, 0.35);
+                        color: #fff;
+                        padding: 6px 12px;
+                        border-radius: 8px;
+                        font-size: 13px;
+                        cursor: pointer;
+                        margin-top: 4px;
+                    ">+ Прикрепить файл / ссылку</button>
+                </div>
+            `;
+
+            const dailyBlocks = [
+                { time: 'Блок 1', sub: 'Теория', color: 'green', title: 'Изучение теории', tag: 'учебник', desc: week.theory },
+                { time: 'Блок 2', sub: 'Код', color: 'blue', title: 'Практика программирования', tag: 'матрицы', desc: week.practice },
+                { time: 'Блок 3', sub: 'Проект', color: 'yellow', title: 'Разработка мини-проекта', tag: 'пет-проект', desc: week.project },
+                { time: 'Блок 4', sub: 'Видео', color: 'purple', title: 'Разбор видеоматериалов', tag: 'лекция', desc: week.video }
+            ];
+
+            document.getElementById('day-tasks-list').innerHTML = dailyBlocks.map(b => `
+                <div class="lesson-card">
+                    <div class="lesson-time">${b.time}<span>${b.sub}</span></div>
+                    <div class="v-line ${b.color}"></div>
+                    <div class="lesson-body">
+                        <div class="lesson-title">${b.title} <span class="lesson-tag">${b.tag}</span></div>
+                        <div class="lesson-desc">${b.desc || 'Материалы не заданы'}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('week-accordion-list').innerHTML = dates.map((dt, idx) => {
+                const fDate = formatShortDate(dt);
+                const isToday = idx === appData.selectedDayIndex;
+                const badgeText = idx < 4 ? 'Теория + Код' : (idx === 4 ? 'Проект' : (idx === 5 ? 'Видео' : 'Созвон'));
+                return `
+                    <div class="day-accordion ${isToday ? 'open' : ''}" onclick="this.classList.toggle('open')">
+                        <div class="day-acc-header">
+                            <div class="day-acc-left">
+                                <div class="day-badge ${isToday ? 'today' : ''}">${dt.getDate()}</div>
+                                <div>
+                                    <div style="font-weight: 700; font-size: 16px;">
+                                        ${dayNames[idx]} ${isToday ? '<span class="today-pill">выбран</span>' : ''}
+                                    </div>
+                                    <div style="font-size: 12px; color: var(--text-secondary);">${dt.getDate()} ${fDate.monthFull}</div>
+                                </div>
+                            </div>
+                            <div style="font-size: 13px; color: var(--text-secondary);">${badgeText} ⌄</div>
+                        </div>
+                        <div class="day-acc-content">
+                            <p style="font-size: 13px; color: #ccc; margin-bottom: 6px;"><b>📖 Теория:</b> ${week.theory}</p>
+                            <p style="font-size: 13px; color: #ccc;"><b>💻 Практика:</b> ${week.practice}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+                        const realWeek = getRealCurrentWeekIndex();
+            const jumpBtn = document.getElementById('todayJumpBtn');
+            if (jumpBtn) {
+                jumpBtn.style.display = (appData.currentWeekIndex === realWeek) ? 'none' : 'inline-flex';
+            }
+
+        }
+
+              let calData = JSON.parse(localStorage.getItem('cuda_cal_v3')) || {};
+        const statusColors = ['', 'green', 'yellow', 'red'];
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const headers = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => 
+                `<div style="text-align:center; font-size:12px; color:var(--text-secondary); padding-bottom:4px;">${d}</div>`
+            ).join('');
+
+            let cells = '';
+            for (let day = 1; day <= 31; day++) {
+                const st = calData[day] || '000';
+                cells += `
+                    <div class="cal-cell" onclick="toggleCallDay(${day})">
+                        <span style="font-size:14px; font-weight:600;">${day}</span>
+                        <div class="dots-wrap">
+                            <span class="status-dot ${statusColors[Number(st[0])]}"></span>
+                            <span class="status-dot ${statusColors[Number(st[1])]}"></span>
+                            <span class="status-dot ${statusColors[Number(st[2])]}"></span>
+                        </div>
+                    </div>
+                `;
+            }
+            grid.innerHTML = headers + cells;
+        }
+
+        function toggleCallDay(day) {
+            const user = parseInt(document.getElementById('userSelect').value);
+            const cur = (calData[day] || '000').split('');
+            cur[user] = String((Number(cur[user]) + 1) % 4);
+            calData[day] = cur.join('');
+            localStorage.setItem('cuda_cal_v3', JSON.stringify(calData));
+            toggleCallDay(day)
+            renderCalendar();
+        }
+        function findGreenDays() {
+            const found = [];
+            for (let day = 1; day <= 31; day++) {
+                const st = calData[day] || '000';
+                if (st === '111') found.push(day);
+            }
+            document.getElementById('greenDaysResult').innerText = found.length
+                ? '🎉 Идеальные дни для созвона: ' + found.join(', ') + ' число'
+                : 'Пока нет дней, где все трое отметили зелёный статус.';
+        }
+
+         // Встроенная база браузера (IndexedDB) для вечного хранения PDF, фото и видео
+        function getFilesDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open('CudaFilesDB', 1);
+                req.onupgradeneeded = e => e.target.result.createObjectStore('files');
+                req.onsuccess = e => resolve(e.target.result);
+                req.onerror = e => reject(e.target.error);
+            });
+        }
+
+        async function saveBlobToDB(id, blob) {
+            const db = await getFilesDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('files', 'readwrite');
+                tx.objectStore('files').put(blob, id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = e => reject(e.target.error);
+            });
+        }
+
+        async function getBlobFromDB(id) {
+            const db = await getFilesDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('files', 'readonly');
+                const req = tx.objectStore('files').get(id);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = e => reject(e.target.error);
+            });
+        }
+
+          function openAttachModal() {
+            document.getElementById('attachModalTitle').innerText = 'Неделя ' + (appData.currentWeekIndex + 1) + ': Добавить материалы';
+            document.getElementById('modalAttachName').value = '';
+            document.getElementById('modalAttachUrl').value = '';
+            document.getElementById('modalAttachFile').value = '';
+            document.getElementById('attachModal').classList.add('open');
+        }
+
+        function closeAttachModal() {
+            document.getElementById('attachModal').classList.remove('open');
+        }
+
+        async function saveModalAttachment() {
+            const week = appData.weeks[appData.currentWeekIndex];
+            const nameInput = document.getElementById('modalAttachName');
+            const urlInput = document.getElementById('modalAttachUrl');
+            const fileInput = document.getElementById('modalAttachFile');
+
+            let name = nameInput.value.trim();
+            let url = urlInput.value.trim();
+
+            if (!week.files) week.files = [];
+
+            if (url) {
+                if (!/^[a-zA-Z]+:\/\//.test(url)) url = 'https://' + url;
+                week.files.push({ type: 'link', name: name || url, url: url });
+            }
+
+            for (let f of fileInput.files) {
+                const fileId = 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                await saveBlobToDB(fileId, f);
+                week.files.push({
+                    type: 'blob',
+                    name: name ? (name + ' (' + f.name + ')') : f.name,
+                    fileId: fileId
+                });
+            }
+
+            if (!url && fileInput.files.length === 0) {
+                alert('Выберите хотя бы один файл или вставьте ссылку!');
+                return;
+            }
+
+            saveData();
+            closeAttachModal();
+            renderAll();
+        }
+
+        async function addAttachmentToWeek() {
+            const week = appData.weeks[appData.currentWeekIndex];
+            const nameInput = document.getElementById('attachName');
+            const urlInput = document.getElementById('attachUrl');
+            const fileInput = document.getElementById('attachFile');
+
+            let name = nameInput.value.trim();
+            let url = urlInput.value.trim();
+
+            if (!week.files) week.files = [];
+
+            // 1. Если добавлена ссылка (YouTube, Google Диск, Telegram и т.д.)
+            if (url) {
+                if (!/^[a-zA-Z]+:\/\//.test(url)) {
+                    url = 'https://' + url;
+                }
+                week.files.push({
+                    type: 'link',
+                    name: name || url,
+                    url: url
+                });
+            }
+
+            // 2. Если выбраны файлы, фото или видео с телефона / ноутбука
+            for (let f of fileInput.files) {
+                const fileId = 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                await saveBlobToDB(fileId, f);
+                week.files.push({
+                    type: 'blob',
+                    name: name ? (name + ' (' + f.name + ')') : f.name,
+                    fileId: fileId
+                });
+            }
+
+            if (!url && fileInput.files.length === 0) {
+                alert('Выберите файл с устройства или вставьте ссылку!');
+                return;
+            }
+
+            nameInput.value = '';
+            urlInput.value = '';
+            fileInput.value = '';
+            saveData();
+            renderAll();
+            alert('Материал сохранён и прикреплён к неделе!');
+        }
+
+        async function openAttachment(fIdx) {
+            const week = appData.weeks[appData.currentWeekIndex];
+            const item = week.files[fIdx];
+            if (!item) return;
+
+            if (item.type === 'blob' && item.fileId) {
+                const blob = await getBlobFromDB(item.fileId);
+                if (blob) {
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } else {
+                    alert('Файл не найден в памяти этого устройства (если вы загружали его на другом устройстве, используйте общую ссылку на облако).');
+                }
+            } else if (item.url) {
+                window.open(item.url, '_blank');
+            }
+        }
+
+        function removeAttachment(fIdx) {
+            const week = appData.weeks[appData.currentWeekIndex];
+            week.files.splice(fIdx, 1);
+            saveData();
+            renderAll();
+        }
+
+         function copyAiPrompt() {
+            const promptText = `Составь подробный план изучения C/C++, линейной алгебры (матричный код) и NVIDIA CUDA на 3 года (по неделям). Распредели теорию, практику, мини-проекты и видео. Выдай ответ СТРОГО в формате JSON-массива без лишнего текста:
+[{"weekTitle": "Архитектура GPU и потоки CUDA", "theory": "Книга по CUDA, гл. 1-2", "practice": "Сложение векторов на GPU", "project": "Бенчмарк CPU vs GPU", "video": "Лекция по архитектуре SIMT"}]`;
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = promptText;
+            tempArea.style.position = 'fixed';
+            tempArea.style.opacity = '0';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempArea);
+
+            alert('Запрос скопирован! Вставьте его в DeepSeek, Gemini или ChatGPT.');
+        }
+
+        function importAiPlan() {
+            try {
+                const raw = document.getElementById('aiJsonInput').value.trim();
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                while (appData.weeks.length > 0 && !appData.weeks[appData.weeks.length - 1].weekTitle) {
+                    appData.weeks.pop();
+}
+                    appData.weeks = appData.weeks.concat(parsed);
+                    appData.currentWeekIndex = 0;
+                    saveData();
+                    renderAll();
+                    alert('Успешно загружено недель: ' + parsed.length + '!');
+                }
+            } catch (e) {
+                alert('Ошибка JSON! Убедитесь, что скопировали ответ нейросети целиком от [ до ].');
+            }
+        }
+
+        renderAll();
+        renderCalendar();
+        syncWithCloud();
+    </script>
+</body>
+</html>
